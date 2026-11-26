@@ -183,7 +183,7 @@ Mueve el `Route::apiResource('productos', ...)` del módulo 12 **dentro** del gr
 
 1. **Frenar ataques de fuerza bruta:** limita el login a 5 intentos por minuto con el middleware `throttle:5,1`. ¿Qué código HTTP responde Laravel al pasarse del límite? Haz que la app muestre un mensaje claro.
 2. **Historial de ventas:** crea la tabla `ventas` (`producto_id`, `user_id`, `cantidad`, `total`) y guarda cada venta. Agrega `GET /api/ventas` con las ventas **del usuario que inició sesión**.
-3. **Recordar la sesión:** hoy, si cierras la app, tienes que volver a iniciar sesión. Investiga cómo guardar el token en el dispositivo con Flet y úsalo al abrir la app (llamando a `GET /api/perfil` para comprobar que sigue siendo válido).
+3. **Recordar la sesión:** hoy, si cierras la app, tienes que volver a iniciar sesión. Investiga cómo guardar el token en el dispositivo con Flet y úsalo al abrir la app (llamando a `GET /api/perfil` para comprobar que sigue siendo válido). Pista: el token es un dato sensible, así que no lo guardes en `SharedPreferences` sino en `SecureStorage` (paquete `flet-secure-storage`, que usa el almacenamiento cifrado del celular). Revisa su página en la documentación oficial de Flet.
 4. **Mensajes en español:** instala `laravel-lang/common` para que Laravel responda "El campo email ya ha sido registrado" en vez de "The email has already been taken".
 
 ---

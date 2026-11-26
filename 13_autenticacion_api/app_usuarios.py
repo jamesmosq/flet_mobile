@@ -12,9 +12,12 @@ from monitor_api import MonitorApi
 #
 # Pantallas (navegación del módulo 06: cambiamos el contenido central):
 #   login → registro → inicio (productos) → perfil
+#
+# Todas las funciones que hablan con la API son `async def` y usan `await`
+# (ver api_cliente.py). Así la pantalla no se congela mientras Laravel responde.
 
 
-def main(page: ft.Page):
+async def main(page: ft.Page):
     page.title = "Mi Tienda"
     page.padding = 0
 
@@ -31,7 +34,7 @@ def main(page: ft.Page):
             bgcolor=ft.Colors.RED_700 if error else ft.Colors.GREEN_700
         ))
 
-    def manejar_error(ex: ErrorApi, campos: dict | None = None):
+    async def manejar_error(ex: ErrorApi, campos: dict | None = None):
         """
         Muestra el error donde corresponde:
           - 422 → debajo de cada campo (los errores de validación de Laravel)
@@ -48,7 +51,7 @@ def main(page: ft.Page):
             page.update()
         elif ex.estado == 401 and api.token:
             api.token = None
-            navegar("login")
+            await navegar("login")
             mostrar_mensaje(ex.mensaje, error=True)
         else:
             mostrar_mensaje(ex.mensaje, error=True)
@@ -82,14 +85,14 @@ def main(page: ft.Page):
         clave = campo("Contraseña", ft.Icons.LOCK, password=True)
         campos = {"email": email, "password": clave}
 
-        def entrar(e):
+        async def entrar(e):
             limpiar_errores(campos)
             try:
-                usuario = api.login(email.value.strip(), clave.value)
+                usuario = await api.login(email.value.strip(), clave.value)
             except ErrorApi as ex:
-                manejar_error(ex, campos)
+                await manejar_error(ex, campos)
                 return
-            navegar("inicio")
+            await navegar("inicio")
             mostrar_mensaje(f"¡Hola, {usuario['name']}!")
 
         clave.on_submit = entrar  # Enter en la contraseña = clic en Entrar
@@ -113,15 +116,15 @@ def main(page: ft.Page):
         campos = {"name": nombre, "email": email,
                   "password": clave, "password_confirmation": confirmar}
 
-        def registrarse(e):
+        async def registrarse(e):
             limpiar_errores(campos)
             try:
-                usuario = api.registrar(nombre.value.strip(), email.value.strip(),
-                                        clave.value, confirmar.value)
+                usuario = await api.registrar(nombre.value.strip(), email.value.strip(),
+                                              clave.value, confirmar.value)
             except ErrorApi as ex:
-                manejar_error(ex, campos)
+                await manejar_error(ex, campos)
                 return
-            navegar("inicio")
+            await navegar("inicio")
             mostrar_mensaje(f"Cuenta creada. ¡Bienvenido/a, {usuario['name']}!")
 
         return formulario([
@@ -137,13 +140,13 @@ def main(page: ft.Page):
     def pantalla_inicio():
         lista = ft.ListView(expand=True, spacing=5, padding=ft.Padding(15, 0, 15, 15))
 
-        def cargar_productos():
+        async def cargar_productos():
             lista.controls.clear()
             try:
-                productos = api.productos()
+                productos = await api.productos()
             except ErrorApi as ex:
                 if ex.estado == 401:
-                    manejar_error(ex)
+                    await manejar_error(ex)
                     return
                 lista.controls.append(ft.Container(
                     content=ft.Column([
@@ -177,7 +180,7 @@ def main(page: ft.Page):
             cantidad = ft.TextField(label="Cantidad", value="1", width=280, autofocus=True,
                                     keyboard_type=ft.KeyboardType.NUMBER)
 
-            def vender(e):
+            async def vender(e):
                 cantidad.error = None
                 try:
                     n = int(cantidad.value)
@@ -186,18 +189,18 @@ def main(page: ft.Page):
                     page.update()
                     return
                 try:
-                    actualizado = api.vender(producto["id"], n)
+                    actualizado = await api.vender(producto["id"], n)
                 except ErrorApi as ex:
                     if ex.errores:
-                        manejar_error(ex, {"cantidad": cantidad})
+                        await manejar_error(ex, {"cantidad": cantidad})
                     else:
                         page.pop_dialog()
-                        manejar_error(ex)
+                        await manejar_error(ex)
                     return
                 page.pop_dialog()
                 mostrar_mensaje(f"Vendiste {n} × {producto['nombre']}. "
                                 f"Quedan {actualizado['stock']}.")
-                cargar_productos()
+                await cargar_productos()
 
             page.show_dialog(ft.AlertDialog(
                 title=ft.Text(f"Vender {producto['nombre']}"),
@@ -238,34 +241,34 @@ def main(page: ft.Page):
         claves = {"password_actual": actual, "password": nueva,
                   "password_confirmation": confirmar}
 
-        def cargar_perfil():
+        async def cargar_perfil():
             # GET /api/perfil: pedimos los datos frescos al servidor
             try:
-                usuario = api.perfil()
+                usuario = await api.perfil()
             except ErrorApi as ex:
-                manejar_error(ex)
+                await manejar_error(ex)
                 return
             nombre.value = usuario["name"]
             email.value = usuario["email"]
             page.update()
 
-        def guardar_datos(e):
+        async def guardar_datos(e):
             limpiar_errores(datos)
             try:
-                api.actualizar_perfil(nombre.value.strip(), email.value.strip())
+                await api.actualizar_perfil(nombre.value.strip(), email.value.strip())
             except ErrorApi as ex:
-                manejar_error(ex, datos)
+                await manejar_error(ex, datos)
                 return
             page.appbar.title.value = f"Hola, {api.usuario['name']}"
             page.update()
             mostrar_mensaje("Datos actualizados")
 
-        def cambiar_clave(e):
+        async def cambiar_clave(e):
             limpiar_errores(claves)
             try:
-                api.cambiar_password(actual.value, nueva.value, confirmar.value)
+                await api.cambiar_password(actual.value, nueva.value, confirmar.value)
             except ErrorApi as ex:
-                manejar_error(ex, claves)
+                await manejar_error(ex, claves)
                 return
             for c in claves.values():
                 c.value = ""
@@ -289,12 +292,12 @@ def main(page: ft.Page):
         return vista, cargar_perfil
 
     # ─── Cerrar sesión (NIVEL 1) ──────────────────────────────────
-    def cerrar_sesion(e):
+    async def cerrar_sesion(e):
         try:
-            api.logout()   # POST /api/logout (el token se olvida pase lo que pase)
+            await api.logout()   # POST /api/logout (el token se olvida pase lo que pase)
         except ErrorApi:
             pass
-        navegar("login")
+        await navegar("login")
         mostrar_mensaje("Sesión cerrada")
 
     # ─── Navegación ───────────────────────────────────────────────
@@ -314,7 +317,7 @@ def main(page: ft.Page):
             actions=(acciones or []) + [boton_monitor],
         )
 
-    def navegar(nombre: str):
+    async def navegar(nombre: str):
         al_mostrar = None
 
         if nombre == "login":
@@ -343,12 +346,12 @@ def main(page: ft.Page):
 
         page.update()
         if al_mostrar:
-            al_mostrar()   # pedir los datos a la API una vez que la pantalla ya se ve
+            await al_mostrar()   # pedir los datos a la API una vez que la pantalla ya se ve
 
     page.on_close = lambda e: api.cerrar()
 
     page.add(contenido, monitor)
-    navegar("login")
+    await navegar("login")
 
 
 ft.run(main)

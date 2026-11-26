@@ -8,10 +8,10 @@ from typing import List
 # U = Editar → botón "Editar" en cada tarjeta
 # D = Borrar → botón "Eliminar" en cada tarjeta
 #
-# IMPORTANTE Flet 0.85:
+# IMPORTANTE Flet 1.1:
 #   Abrir diálogo  → page.show_dialog(dialogo)
 #   Cerrar diálogo → page.pop_dialog()
-#   page.open() / page.close() NO existen en Flet 0.85
+#   page.open() / page.close() NO existen en Flet 1.1
 
 
 @dataclass

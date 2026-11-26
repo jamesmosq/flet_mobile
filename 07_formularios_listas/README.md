@@ -79,11 +79,9 @@ campo = ft.TextField(label="Nombre")
 def guardar(e):
     if not campo.value.strip():
         campo.error = "El nombre es obligatorio"
-        page.update()
-        return
+        return          # al terminar el evento, el error aparece debajo del campo
     campo.error = None  # Quita el error si estaba
     # ... guardar el dato
-    page.update()
 ```
 
 > **Ojo con los tutoriales viejos:** en versiones anteriores de Flet esta propiedad se llamaba `error_text`. Si la usas ahora, Python **no da error**, pero el mensaje nunca aparece en pantalla.
@@ -92,25 +90,28 @@ def guardar(e):
 
 ## AlertDialog — Ventana emergente de confirmación
 
+Los diálogos no se agregan con `page.add()`: se abren con `page.show_dialog(...)` y se cierran con `page.pop_dialog()`.
+
 ```python
 def confirmar_eliminacion(e):
     def confirmar(e):
-        dialogo.open = False
+        page.pop_dialog()          # cierra el diálogo
         # ... eliminar el elemento
-        page.update()
 
     dialogo = ft.AlertDialog(
+        modal=True,
         title=ft.Text("¿Estás seguro?"),
         content=ft.Text("Esta acción no se puede deshacer"),
         actions=[
-            ft.TextButton("Cancelar", on_click=lambda e: setattr(dialogo, 'open', False) or page.update()),
-            ft.ElevatedButton("Eliminar", on_click=confirmar, bgcolor=ft.Colors.RED, color=ft.Colors.WHITE)
-        ]
+            ft.TextButton("Cancelar", on_click=lambda e: page.pop_dialog()),
+            ft.FilledButton("Eliminar", on_click=confirmar,
+                            bgcolor=ft.Colors.RED, color=ft.Colors.WHITE),
+        ],
     )
-    page.dialog = dialogo
-    dialogo.open = True
-    page.update()
+    page.show_dialog(dialogo)      # abre el diálogo
 ```
+
+> **Tutoriales viejos:** si ves `page.dialog = dialogo` y `dialogo.open = True`, o `page.open(dialogo)`, es código de versiones anteriores. En Flet 1.x no funciona.
 
 ---
 

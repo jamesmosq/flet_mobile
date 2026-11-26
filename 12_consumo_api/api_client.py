@@ -15,6 +15,13 @@ import httpx
 # La UI no cambia: sigue llamando a repo.obtener_todos(), repo.insertar(), etc.
 # ¡Esa es la ventaja de separar los datos de la interfaz!
 #
+# ¿Por qué async?
+#   Mientras la app espera la respuesta del servidor, la interfaz NO debe congelarse.
+#   Por eso usamos httpx.AsyncClient y cada método es `async def`:
+#       productos = await repo.obtener_todos()
+#   El `await` le dice a Python: "mientras llega la respuesta, sigue atendiendo
+#   la pantalla" (clics, animaciones, la barra de carga...).
+#
 # ¿Qué URL uso?
 #   - App en escritorio (python archivo.py)  → http://127.0.0.1:8000/api
 #   - Emulador de Android                    → http://10.0.2.2:8000/api
@@ -75,7 +82,8 @@ class ApiProductos:
         # Funciones que se llaman con cada Registro (terminal, Monitor de API...)
         self.observadores: list[Callable[[Registro], None]] = [imprimir_en_terminal]
 
-        self.cliente = httpx.Client(
+        # Un solo cliente para toda la app: reutiliza la conexión con el servidor
+        self.cliente = httpx.AsyncClient(
             base_url=url_base,
             timeout=10,  # segundos: si el servidor no responde, no esperamos para siempre
             headers={
@@ -86,11 +94,11 @@ class ApiProductos:
         )
 
     # ─── Método central: todas las peticiones pasan por aquí ──────
-    def _peticion(self, metodo: str, ruta: str, datos: dict | None = None):
+    async def _peticion(self, metodo: str, ruta: str, datos: dict | None = None):
         url = self.cliente.base_url.path.rstrip("/") + ruta
         inicio = time.perf_counter()
         try:
-            respuesta = self.cliente.request(metodo, ruta, json=datos)
+            respuesta = await self.cliente.request(metodo, ruta, json=datos)
         except httpx.ConnectError:
             self._registrar(metodo, url, datos, inicio, None, "Sin conexión", None)
             raise ErrorApi("No se pudo conectar con el servidor. ¿Está encendido Laravel?")
@@ -129,22 +137,23 @@ class ApiProductos:
             observador(registro)
 
     # ─── Operaciones CRUD ─────────────────────────────────────────
-    def obtener_todos(self) -> list[dict]:
-        return self._peticion("GET", "/productos")
+    # Todas son `async`: quien las use debe escribir `await repo.metodo(...)`
+    async def obtener_todos(self) -> list[dict]:
+        return await self._peticion("GET", "/productos")
 
-    def obtener(self, id: int) -> dict:
-        return self._peticion("GET", f"/productos/{id}")
+    async def obtener(self, id: int) -> dict:
+        return await self._peticion("GET", f"/productos/{id}")
 
-    def insertar(self, nombre: str, precio: float, stock: int) -> dict:
+    async def insertar(self, nombre: str, precio: float, stock: int) -> dict:
         datos = {"nombre": nombre, "precio": precio, "stock": stock}
-        return self._peticion("POST", "/productos", datos)
+        return await self._peticion("POST", "/productos", datos)
 
-    def actualizar(self, id: int, nombre: str, precio: float, stock: int) -> dict:
+    async def actualizar(self, id: int, nombre: str, precio: float, stock: int) -> dict:
         datos = {"nombre": nombre, "precio": precio, "stock": stock}
-        return self._peticion("PUT", f"/productos/{id}", datos)
+        return await self._peticion("PUT", f"/productos/{id}", datos)
 
-    def eliminar(self, id: int):
-        self._peticion("DELETE", f"/productos/{id}")
+    async def eliminar(self, id: int):
+        await self._peticion("DELETE", f"/productos/{id}")
 
-    def cerrar(self):
-        self.cliente.close()
+    async def cerrar(self):
+        await self.cliente.aclose()

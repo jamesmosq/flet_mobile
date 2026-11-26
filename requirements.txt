@@ -1,0 +1,5 @@
+# Dependencias del curso (instalar con: pip install -r requirements.txt)
+# flet[all] incluye la librería y el comando `flet` (run, create, build).
+# ~=1.1.3 significa: 1.1.3 o una corrección posterior de la serie 1.1 (no 1.2).
+flet[all]~=1.1.3
+httpx

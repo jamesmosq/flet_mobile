@@ -16,12 +16,18 @@ from monitor_api import MonitorApi
 # Abajo verás el MONITOR DE API: cada petición que hace la app aparece ahí
 # (como en Insomnia). También se imprime en la terminal. Ocúltalo con el ícono >_
 #
-# Flet 0.85:
+# Flet 1.1:
 #   Abrir diálogo / SnackBar → page.show_dialog(...)
 #   Cerrar diálogo           → page.pop_dialog()
+#
+# async / await:
+#   Los métodos de ApiProductos son `async`, así que las funciones que los usan
+#   también son `async def` y los llaman con `await repo.metodo(...)`.
+#   Así la pantalla no se congela mientras el servidor responde.
+#   Un `lambda e: construir_lista()` también funciona: Flet espera el resultado.
 
 
-def main(page: ft.Page):
+async def main(page: ft.Page):
     page.title = "Inventario con API"
     page.padding = 0
 
@@ -45,12 +51,12 @@ def main(page: ft.Page):
         ))
 
     # ─── R: Leer (GET /productos) ─────────────────────────────────
-    def construir_lista():
+    async def construir_lista():
         cargando.visible = True
-        page.update()
+        page.update()  # mostrar la barra de carga ANTES de esperar al servidor
 
         try:
-            productos = repo.obtener_todos()
+            productos = await repo.obtener_todos()
         except ErrorApi as ex:
             productos = None
             mostrar_mensaje(ex.mensaje, error=True)
@@ -128,7 +134,7 @@ def main(page: ft.Page):
         # Relaciona el nombre del campo en Laravel con el TextField de Flet
         campos = {"nombre": campo_nombre, "precio": campo_precio, "stock": campo_stock}
 
-        def guardar(e):
+        async def guardar(e):
             for campo in campos.values():
                 campo.error = None
 
@@ -149,9 +155,9 @@ def main(page: ft.Page):
             nombre = campo_nombre.value.strip()
             try:
                 if producto:
-                    repo.actualizar(producto["id"], nombre, precio, stock)   # PUT
+                    await repo.actualizar(producto["id"], nombre, precio, stock)   # PUT
                 else:
-                    repo.insertar(nombre, precio, stock)                     # POST
+                    await repo.insertar(nombre, precio, stock)                     # POST
             except ErrorApi as ex:
                 if ex.errores:
                     # Error 422: Laravel nos dice qué campo está mal → lo mostramos debajo
@@ -166,7 +172,7 @@ def main(page: ft.Page):
 
             page.pop_dialog()
             mostrar_mensaje("Producto actualizado" if producto else "Producto creado")
-            construir_lista()
+            await construir_lista()
 
         dlg = ft.AlertDialog(
             title=ft.Text(titulo, size=18, weight=ft.FontWeight.BOLD),
@@ -188,14 +194,14 @@ def main(page: ft.Page):
 
     # ─── D: Eliminar (DELETE) ─────────────────────────────────────
     def confirmar_eliminar(producto):
-        def eliminar(e):
+        async def eliminar(e):
             page.pop_dialog()
             try:
-                repo.eliminar(producto["id"])
+                await repo.eliminar(producto["id"])
                 mostrar_mensaje(f"'{producto['nombre']}' eliminado")
             except ErrorApi as ex:
                 mostrar_mensaje(ex.mensaje, error=True)
-            construir_lista()
+            await construir_lista()
 
         page.show_dialog(ft.AlertDialog(
             title=ft.Text("¿Eliminar producto?"),
@@ -224,7 +230,7 @@ def main(page: ft.Page):
     page.on_close = lambda e: repo.cerrar()
 
     page.add(cargando, lista, monitor)
-    construir_lista()  # llamar después de add() para que page.update() funcione
+    await construir_lista()  # llamar después de add() para que page.update() funcione
 
 
 ft.run(main)

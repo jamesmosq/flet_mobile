@@ -76,11 +76,10 @@ class ProductApp:
 
     def show_snackbar(self, message, color="green"):
         """Mostrar mensaje emergente"""
-        self.page.snack_bar = ft.SnackBar(
+        self.page.show_dialog(ft.SnackBar(
             content=ft.Text(message),
             bgcolor=color
-        )
-        self.page.snack_bar.open = True
+        ))
         self.page.update()
 
     def switch_view(self, view_type):
@@ -252,7 +251,7 @@ class ProductApp:
         """Eliminar producto"""
 
         def confirm_delete(e):
-            self.page.dialog.open = False
+            self.page.pop_dialog()
             self.page.update()
             self.products = [p for p in self.products if p['id'] != product['id']]
             if self.save_products():
@@ -264,7 +263,7 @@ class ProductApp:
                 self.show_snackbar("Error al eliminar producto", color="red")
 
         def cancel_delete(e):
-            self.page.dialog.open = False
+            self.page.pop_dialog()
             self.page.update()
 
         confirm_dialog = ft.AlertDialog(
@@ -284,8 +283,7 @@ class ProductApp:
             actions_alignment=ft.MainAxisAlignment.END
         )
 
-        self.page.dialog = confirm_dialog
-        confirm_dialog.open = True
+        self.page.show_dialog(confirm_dialog)
         self.page.update()
 
     def export_products(self, e):
@@ -311,7 +309,7 @@ class ProductApp:
             max_lines=3 if multiline else 1,
             keyboard_type=keyboard_type,
             filled=True,
-            border_radius=10
+            border=ft.OutlineInputBorder(border_radius=10)
         )
 
     def build_form_view(self):
@@ -405,7 +403,7 @@ class ProductApp:
             hint_text="Buscar por código, nombre o categoría",
             prefix_icon=ft.Icons.SEARCH,
             on_change=lambda e: self.filter_products(e.control.value),
-            border_radius=10
+            border=ft.OutlineInputBorder(border_radius=10)
         )
 
         # Crear lista de productos
@@ -609,16 +607,13 @@ class ProductApp:
             actions_alignment=ft.MainAxisAlignment.END
         )
 
-        self.page.dialog = dialog
-        dialog.open = True
+        self.page.show_dialog(dialog)
         self.page.update()
 
     def close_dialog_and_edit(self, product):
         """Cerrar diálogo y editar producto"""
         try:
-            if self.page.dialog:
-                self.page.dialog.open = False
-                self.page.dialog = None
+            self.page.pop_dialog()
             self.page.update()
             self.edit_product(product)
         except Exception as ex:
@@ -627,9 +622,7 @@ class ProductApp:
     def close_current_dialog(self):
         """Cerrar diálogo actual"""
         try:
-            if self.page.dialog:
-                self.page.dialog.open = False
-                self.page.dialog = None
+            self.page.pop_dialog()
             self.page.update()
         except Exception as ex:
             print(f"Error en close_current_dialog: {ex}")

@@ -19,6 +19,9 @@ import httpx
 #
 # Es como la manilla de un concierto: te la ponen una vez en la entrada (login)
 # y después solo la muestras para entrar a cada zona (cada petición).
+#
+# Igual que en el módulo 12, todos los métodos son `async`: se llaman con
+# `await api.login(...)`, `await api.productos()`, etc. para no congelar la app.
 
 API_URL = "http://127.0.0.1:8000/api"
 
@@ -65,13 +68,14 @@ class ApiCliente:
         self.token: str | None = None      # se llena al hacer login o registro
         self.usuario: dict | None = None   # datos del usuario que inició sesión
         self.observadores: list[Callable[[Registro], None]] = [imprimir_en_terminal]
-        self.cliente = httpx.Client(
+        # Un solo cliente asíncrono para toda la app (reutiliza la conexión)
+        self.cliente = httpx.AsyncClient(
             base_url=url_base, timeout=10,
             headers={"Accept": "application/json"},
         )
 
     # ─── Método central ───────────────────────────────────────────
-    def _peticion(self, metodo: str, ruta: str, datos: dict | None = None):
+    async def _peticion(self, metodo: str, ruta: str, datos: dict | None = None):
         headers = {}
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
@@ -79,7 +83,7 @@ class ApiCliente:
         url = self.cliente.base_url.path.rstrip("/") + ruta
         inicio = time.perf_counter()
         try:
-            respuesta = self.cliente.request(metodo, ruta, json=datos, headers=headers)
+            respuesta = await self.cliente.request(metodo, ruta, json=datos, headers=headers)
         except httpx.ConnectError:
             self._registrar(metodo, url, datos, inicio, None, "Sin conexión", None)
             raise ErrorApi("No se pudo conectar con el servidor. ¿Está encendido Laravel?")
@@ -145,46 +149,46 @@ class ApiCliente:
         return self.usuario
 
     # ─── NIVEL 1: Autenticación ───────────────────────────────────
-    def registrar(self, nombre: str, email: str, password: str, confirmacion: str) -> dict:
-        cuerpo = self._peticion("POST", "/registro", {
+    async def registrar(self, nombre: str, email: str, password: str, confirmacion: str) -> dict:
+        cuerpo = await self._peticion("POST", "/registro", {
             "name": nombre, "email": email,
             "password": password, "password_confirmation": confirmacion,
         })
         return self._guardar_sesion(cuerpo)
 
-    def login(self, email: str, password: str) -> dict:
-        cuerpo = self._peticion("POST", "/login", {"email": email, "password": password})
+    async def login(self, email: str, password: str) -> dict:
+        cuerpo = await self._peticion("POST", "/login", {"email": email, "password": password})
         return self._guardar_sesion(cuerpo)
 
-    def perfil(self) -> dict:
-        self.usuario = self._peticion("GET", "/perfil")
+    async def perfil(self) -> dict:
+        self.usuario = await self._peticion("GET", "/perfil")
         return self.usuario
 
-    def logout(self):
+    async def logout(self):
         try:
-            self._peticion("POST", "/logout")
+            await self._peticion("POST", "/logout")
         finally:
             # Aunque falle, la app "olvida" el token
             self.token = None
             self.usuario = None
 
     # ─── NIVEL 2: Mi perfil ───────────────────────────────────────
-    def actualizar_perfil(self, nombre: str, email: str) -> dict:
-        self.usuario = self._peticion("PUT", "/perfil", {"name": nombre, "email": email})
+    async def actualizar_perfil(self, nombre: str, email: str) -> dict:
+        self.usuario = await self._peticion("PUT", "/perfil", {"name": nombre, "email": email})
         return self.usuario
 
-    def cambiar_password(self, actual: str, nueva: str, confirmacion: str):
-        self._peticion("PUT", "/perfil/password", {
+    async def cambiar_password(self, actual: str, nueva: str, confirmacion: str):
+        await self._peticion("PUT", "/perfil/password", {
             "password_actual": actual,
             "password": nueva, "password_confirmation": confirmacion,
         })
 
     # ─── NIVEL 3: Productos protegidos y ventas ────────────────────
-    def productos(self) -> list[dict]:
-        return self._peticion("GET", "/productos")
+    async def productos(self) -> list[dict]:
+        return await self._peticion("GET", "/productos")
 
-    def vender(self, id_producto: int, cantidad: int) -> dict:
-        return self._peticion("POST", f"/productos/{id_producto}/vender", {"cantidad": cantidad})
+    async def vender(self, id_producto: int, cantidad: int) -> dict:
+        return await self._peticion("POST", f"/productos/{id_producto}/vender", {"cantidad": cantidad})
 
-    def cerrar(self):
-        self.cliente.close()
+    async def cerrar(self):
+        await self.cliente.aclose()

@@ -28,36 +28,42 @@ def mostrar_perfil(e):
 
 ---
 
-## Forma 2: Rutas con `page.go()` (más profesional)
+## Forma 2: Rutas con `page.push_route()` (más profesional)
 
 Flet tiene un sistema de rutas parecido al de los navegadores web. Cada pantalla tiene una ruta (como una URL).
 
 ```python
-# Definir qué mostrar en cada ruta
-def route_change(e):
+# Definir qué mostrar en cada ruta: la pila de vistas se arma según page.route
+def route_change():
     page.views.clear()
+    page.views.append(ft.View(route="/", controls=[PantallaInicio()]))
 
-    if page.route == "/":
-        page.views.append(ft.View("/", controls=[PantallaInicio(page)]))
-    elif page.route == "/perfil":
-        page.views.append(ft.View("/perfil", controls=[PantallaPerfil(page)]))
+    if page.route == "/perfil":
+        # Se apila ENCIMA del inicio: el AppBar mostrará la flecha de "Atrás"
+        page.views.append(ft.View(route="/perfil", controls=[PantallaPerfil()]))
 
     page.update()
 
+# El botón "Atrás" del AppBar quita la vista de arriba
+async def view_pop(e):
+    if e.view is not None:
+        page.views.remove(e.view)
+        await page.push_route(page.views[-1].route)
+
 page.on_route_change = route_change
-page.go("/")  # Ir a la ruta inicial
+page.on_view_pop = view_pop
+route_change()  # construir la pantalla inicial
 ```
 
-Para navegar a otra pantalla:
+Para navegar a otra pantalla (la función que lo hace debe ser `async def`):
 ```python
-page.go("/perfil")
+async def ir_a_perfil(e):
+    await page.push_route("/perfil")
 ```
 
-Para volver atrás:
-```python
-page.views.pop()
-page.go(page.views[-1].route)
-```
+Para volver atrás, el usuario toca la flecha del `AppBar` y se ejecuta `view_pop`.
+
+> **Tutoriales viejos:** `page.go("/ruta")` se eliminó en Flet 1.0. Hoy se usa `await page.push_route("/ruta")`.
 
 ---
 
@@ -83,7 +89,7 @@ ft.NavigationBar(
 | Archivo | Descripción |
 |---|---|
 | `navegacion_simple.py` | Navegación básica cambiando contenido |
-| `navegacion_con_rutas.py` | Navegación profesional con `page.go()` |
+| `navegacion_con_rutas.py` | Navegación profesional con rutas (`page.push_route()`), incluida una ruta con id: `/productos/2` |
 | `app_con_navbar.py` | App con barra de navegación inferior (estilo móvil) |
 
 ---

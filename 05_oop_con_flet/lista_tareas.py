@@ -1,68 +1,67 @@
+from typing import Callable, Optional
+
 import flet as ft
 
 # EJERCICIO: App de lista de tareas usando clases
-# Cada tarea es un objeto de la clase ItemTarea
-# La app principal gestiona la lista de tareas
 #
-# CAMBIO en Flet 0.80+: ft.UserControl fue eliminado.
-# Ahora usamos clases Python normales con un metodo build()
-# que retorna el widget, y actualizamos con widget.update().
+# Cada tarea es un OBJETO de la clase ItemTarea, un custom control que:
+#   - HEREDA de ft.Container (es una caja con borde y fondo)
+#   - TIENE un Checkbox, un texto y un botón de eliminar (composición)
+#   - GUARDA su propio estado: si está completada o no
+#
+# ¿Cómo se entera la app de lo que pasa dentro de una tarea?
+#   Con CALLBACKS: al crear la tarea le pasamos funciones (al_cambiar, al_eliminar)
+#   y la tarea las llama cuando el usuario la marca o la elimina.
+#   Así la tarea no necesita conocer la lista ni el contador: solo avisa.
 
 
-class ItemTarea:
-    """Representa una sola tarea en la lista"""
+@ft.control
+class ItemTarea(ft.Container):
+    """Una tarea de la lista."""
 
-    def __init__(self, texto: str, al_eliminar):
-        self.texto = texto
+    texto: str = ""
+    # Funciones que la app le pasa a la tarea para que avise lo que pasó
+    al_cambiar: Optional[Callable] = None
+    al_eliminar: Optional[Callable] = None
+
+    def init(self):
         self.completada = False
-        self.al_eliminar = al_eliminar
-        self._contenedor = None
 
-    def toggle_completada(self, e):
-        self.completada = not self.completada
-        self._contenedor.content = self._crear_fila()
-        self._contenedor.update()
+        self.casilla = ft.Checkbox(value=False, on_change=self.cambiar_estado)
+        self.etiqueta = ft.Text(self.texto, size=16, expand=True)
 
-    def eliminar(self, e):
-        self.al_eliminar(self)
-
-    def _crear_fila(self) -> ft.Row:
-        color_texto = ft.Colors.GREY_400 if self.completada else ft.Colors.BLACK
-        decoracion = ft.TextDecoration.LINE_THROUGH if self.completada else ft.TextDecoration.NONE
-
-        return ft.Row(
+        self.content = ft.Row(
             controls=[
-                ft.Checkbox(
-                    value=self.completada,
-                    on_change=self.toggle_completada
-                ),
-                ft.Text(
-                    self.texto,
-                    size=16,
-                    color=color_texto,
-                    style=ft.TextStyle(decoration=decoracion),
-                    expand=True
-                ),
+                self.casilla,
+                self.etiqueta,
                 ft.IconButton(
                     ft.Icons.DELETE_OUTLINE,
                     icon_color=ft.Colors.RED_300,
+                    tooltip="Eliminar tarea",
                     on_click=self.eliminar,
-                    tooltip="Eliminar tarea"
-                )
+                ),
             ],
-            vertical_alignment=ft.CrossAxisAlignment.CENTER
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
         )
+        self.bgcolor = ft.Colors.WHITE
+        self.padding = ft.Padding.symmetric(horizontal=15, vertical=8)
+        self.border_radius = 10
+        self.border = ft.Border.all(1, ft.Colors.GREY_200)
 
-    def build(self) -> ft.Container:
-        """Retorna el widget listo para agregar a la pagina."""
-        self._contenedor = ft.Container(
-            content=self._crear_fila(),
-            bgcolor=ft.Colors.WHITE,
-            padding=ft.Padding.symmetric(horizontal=15, vertical=8),
-            border_radius=10,
-            border=ft.Border.all(1, ft.Colors.GREY_200)
+    def cambiar_estado(self, e):
+        self.completada = self.casilla.value
+        # Tachar y aclarar el texto cuando la tarea está completada
+        self.etiqueta.color = ft.Colors.GREY_400 if self.completada else None
+        self.etiqueta.style = ft.TextStyle(
+            decoration=ft.TextDecoration.LINE_THROUGH if self.completada
+            else ft.TextDecoration.NONE
         )
-        return self._contenedor
+        if self.al_cambiar:
+            self.al_cambiar()            # avisar a la app (para el contador)
+
+    def eliminar(self, e):
+        if self.al_eliminar:
+            self.al_eliminar(self)       # la tarea se pasa a sí misma
 
 
 def main(page: ft.Page):
@@ -71,53 +70,52 @@ def main(page: ft.Page):
     page.padding = 20
 
     lista_ui = ft.Column(spacing=8)
-    tareas: list[ItemTarea] = []
-
-    contador = ft.Text("0 tareas pendientes", size=13, color=ft.Colors.GREY)
+    contador = ft.Text(size=13, color=ft.Colors.GREY)
 
     def actualizar_contador():
-        total = len(tareas)
+        # lista_ui.controls contiene los objetos ItemTarea: les preguntamos su estado
+        tareas = lista_ui.controls
         completadas = sum(1 for t in tareas if t.completada)
-        pendientes = total - completadas
+        pendientes = len(tareas) - completadas
         contador.value = f"{pendientes} pendiente(s) — {completadas} completada(s)"
-        page.update()
 
-    def eliminar_tarea(item: ItemTarea):
-        tareas.remove(item)
-        lista_ui.controls.remove(item._contenedor)
+    def eliminar_tarea(tarea: ItemTarea):
+        lista_ui.controls.remove(tarea)
         actualizar_contador()
 
-    def agregar_tarea(e):
+    def crear_tarea(texto: str) -> ItemTarea:
+        return ItemTarea(texto=texto, al_cambiar=actualizar_contador, al_eliminar=eliminar_tarea)
+
+    async def agregar_tarea(e):
         texto = campo_nueva_tarea.value.strip()
         if not texto:
             return
-
-        nueva = ItemTarea(texto=texto, al_eliminar=eliminar_tarea)
-        tareas.append(nueva)
-        lista_ui.controls.append(nueva.build())
+        lista_ui.controls.append(crear_tarea(texto))
         campo_nueva_tarea.value = ""
-        campo_nueva_tarea.focus()
         actualizar_contador()
+        page.update()
+        # focus() deja el cursor listo para escribir la siguiente tarea.
+        # En Flet 1.x es asíncrono: lleva `await`, por eso la función es `async def`.
+        await campo_nueva_tarea.focus()
 
     campo_nueva_tarea = ft.TextField(
         label="Nueva tarea...",
         expand=True,
-        on_submit=agregar_tarea
+        on_submit=agregar_tarea,
     )
 
     boton_agregar = ft.FilledButton(
-        "Agregar",
+        content="Agregar",
         icon=ft.Icons.ADD,
         on_click=agregar_tarea,
         bgcolor=ft.Colors.BLUE,
-        color=ft.Colors.WHITE
+        color=ft.Colors.WHITE,
     )
 
     # Tareas de ejemplo al inicio
-    for texto_inicial in ["Leer el README de cada carpeta", "Correr todos los ejercicios", "Modificar los retos"]:
-        nueva = ItemTarea(texto=texto_inicial, al_eliminar=eliminar_tarea)
-        tareas.append(nueva)
-        lista_ui.controls.append(nueva.build())
+    for texto_inicial in ["Leer el README de cada carpeta", "Correr todos los ejercicios",
+                          "Modificar los retos"]:
+        lista_ui.controls.append(crear_tarea(texto_inicial))
     actualizar_contador()
 
     page.add(
@@ -126,7 +124,7 @@ def main(page: ft.Page):
         ft.Divider(),
         ft.Row(controls=[campo_nueva_tarea, boton_agregar]),
         ft.Divider(height=10),
-        lista_ui
+        lista_ui,
     )
 
 

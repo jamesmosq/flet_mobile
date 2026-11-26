@@ -45,7 +45,7 @@ ft.run(main)
 ## Instalación (si no lo has hecho)
 
 ```bash
-pip install flet
+pip install "flet[all]"
 ```
 
 ---

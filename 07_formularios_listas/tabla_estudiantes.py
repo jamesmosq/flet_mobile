@@ -48,11 +48,11 @@ def main(page: ft.Page):
 
         return ft.DataRow(
             cells=[
-                ft.DataCell(ft.Text(est.nombre, weight=ft.FontWeight.BOLD, color=ft.Colors.BLACK87)),
-                ft.DataCell(ft.Text(est.codigo, color=ft.Colors.BLACK54)),
-                ft.DataCell(ft.Text(f"{est.nota1:.1f}", color=ft.Colors.BLACK87)),
-                ft.DataCell(ft.Text(f"{est.nota2:.1f}", color=ft.Colors.BLACK87)),
-                ft.DataCell(ft.Text(f"{est.nota3:.1f}", color=ft.Colors.BLACK87)),
+                ft.DataCell(ft.Text(est.nombre, weight=ft.FontWeight.BOLD, color=ft.Colors.BLACK_87)),
+                ft.DataCell(ft.Text(est.codigo, color=ft.Colors.BLACK_54)),
+                ft.DataCell(ft.Text(f"{est.nota1:.1f}", color=ft.Colors.BLACK_87)),
+                ft.DataCell(ft.Text(f"{est.nota2:.1f}", color=ft.Colors.BLACK_87)),
+                ft.DataCell(ft.Text(f"{est.nota3:.1f}", color=ft.Colors.BLACK_87)),
                 ft.DataCell(ft.Text(f"{est.promedio:.2f}", color=color_promedio, weight=ft.FontWeight.BOLD)),
                 ft.DataCell(icono_estado),
             ],

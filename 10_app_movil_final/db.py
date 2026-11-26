@@ -1,4 +1,5 @@
 import sqlite3
+import os
 from pathlib import Path
 from datetime import datetime
 from typing import List, Optional
@@ -9,7 +10,11 @@ class BaseDatos:
     """Repositorio central de la app — maneja todas las operaciones SQLite."""
 
     def __init__(self):
-        ruta = Path(__file__).parent / "gastos.db"
+        # En el APK la carpeta del código es de solo lectura: Flet expone una carpeta
+        # escribible en FLET_APP_STORAGE_DATA. Si no existe (al ejecutar con
+        # `python app_gastos.py`), se usa la carpeta del script.
+        carpeta = Path(os.getenv("FLET_APP_STORAGE_DATA", Path(__file__).parent))
+        ruta = carpeta / "gastos.db"
         self.conn = sqlite3.connect(str(ruta), check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self._inicializar()

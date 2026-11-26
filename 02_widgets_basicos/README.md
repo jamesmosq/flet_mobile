@@ -6,7 +6,7 @@ Piensa en los widgets como los **ladrillos** con los que construyes una app. Cad
 
 En Flet, todos los widgets empiezan con `ft.` (que es el módulo de Flet). Por ejemplo:
 - `ft.Text` → muestra texto
-- `ft.ElevatedButton` → un botón con sombra
+- `ft.Button` → un botón (también hay `ft.FilledButton`, `ft.OutlinedButton` y `ft.TextButton`)
 - `ft.TextField` → una caja donde el usuario escribe
 - `ft.Icon` → un ícono de Material Design
 - `ft.Image` → una imagen
@@ -27,16 +27,21 @@ ft.Text(
 )
 ```
 
-### ft.ElevatedButton — El botón más común
+### ft.Button — El botón más común
 
 ```python
-ft.ElevatedButton(
-    text="Haz clic aquí",
-    on_click=mi_funcion,  # Función que se llama al hacer clic
+ft.Button(
+    content="Haz clic aquí",  # El texto del botón
+    icon=ft.Icons.SEND,       # Ícono opcional a la izquierda
+    on_click=mi_funcion,      # Función que se llama al hacer clic
     bgcolor=ft.Colors.BLUE,
     color=ft.Colors.WHITE
 )
 ```
+
+Variantes con el mismo uso: `ft.FilledButton` (relleno de color), `ft.OutlinedButton` (solo borde) y `ft.TextButton` (solo texto).
+
+> **Tutoriales viejos:** `ft.ElevatedButton` se eliminó en Flet 1.0 (ahora es `ft.Button`), y el texto ya no va en `text=` sino en `content=` o como primer argumento: `ft.Button("Haz clic")`.
 
 > **Recuerda de Python:** `on_click=mi_funcion` le pasa la función como argumento (sin los paréntesis `()`). Es lo mismo que los callbacks que viste en Python.
 
@@ -63,7 +68,7 @@ ft.Checkbox(
 
 ```python
 ft.Icon(
-    name=ft.Icons.STAR,  # Nombre del ícono
+    ft.Icons.STAR,  # El ícono (primer argumento; en Flet 1.x la propiedad se llama `icon`)
     color=ft.Colors.AMBER,
     size=40
 )

@@ -55,20 +55,33 @@ ft.Container(bgcolor=color_personalizado)
 
 ## Diseño responsivo
 
-Una app responsiva se adapta al tamaño de la pantalla. En Flet puedes detectar el tamaño con `page.width` y `page.height`.
+Una app responsiva se adapta al tamaño de la pantalla. La forma más sencilla en Flet es `ResponsiveRow`: divide el ancho en **12 columnas virtuales** y cada control dice con `col` cuántas ocupa según el tamaño.
 
 ```python
-def main(page: ft.Page):
-    def redimensionar(e):
-        if page.width < 600:
-            # Vista móvil
-            columnas.value = 1
-        else:
-            # Vista escritorio
-            columnas.value = 3
-        page.update()
+ft.ResponsiveRow(
+    controls=[
+        ft.Container(
+            content=ft.Text(f"Producto {i}"),
+            col={
+                ft.ResponsiveRowBreakpoint.SM: 6,   # celular grande: 2 por fila
+                ft.ResponsiveRowBreakpoint.MD: 4,   # tableta: 3 por fila
+                ft.ResponsiveRowBreakpoint.XL: 3,   # computador: 4 por fila
+            },
+        )
+        for i in range(8)
+    ]
+)
+```
 
-    page.on_resize = redimensionar
+Los puntos de corte son SM (576 px), MD (768 px), LG (992 px) y XL (1200 px). En un celular angosto, por debajo de SM, cada control ocupa las 12 columnas.
+
+Si necesitas reaccionar al tamaño tú mismo, `page.on_resize` avisa cada vez que cambia y trae el nuevo ancho en `e.width`:
+
+```python
+def al_redimensionar(e: ft.PageResizeEvent):
+    print("Nuevo ancho:", e.width)
+
+page.on_resize = al_redimensionar
 ```
 
 ---
@@ -79,8 +92,8 @@ def main(page: ft.Page):
 # Fondo degradado
 ft.Container(
     gradient=ft.LinearGradient(
-        begin=ft.alignment.top_left,
-        end=ft.alignment.bottom_right,
+        begin=ft.Alignment.TOP_LEFT,
+        end=ft.Alignment.BOTTOM_RIGHT,
         colors=[ft.Colors.BLUE, ft.Colors.PURPLE]
     )
 )
@@ -103,8 +116,8 @@ ft.Container(
 | Archivo | Descripción |
 |---|---|
 | `tema_oscuro_claro.py` | App con toggle entre modo oscuro y claro |
-| `paleta_colores.py` | Explorador de colores de Flet |
-| `diseno_responsivo.py` | App que cambia layout según el tamaño de pantalla |
+| `paleta_colores.py` | Explorador de colores: elige un color y toca un tono para ver su nombre en código |
+| `diseno_responsivo.py` | Catálogo con `ResponsiveRow`: 1, 2, 3 o 4 tarjetas por fila según el ancho |
 
 ---
 

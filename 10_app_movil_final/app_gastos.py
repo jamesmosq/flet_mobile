@@ -1,3 +1,5 @@
+from typing import Callable, Optional
+
 import flet as ft
 from datetime import datetime
 import sys
@@ -14,7 +16,7 @@ from modelos import Gasto, Categoria
 # Combina todo lo aprendido en la ruta:
 #   - Widgets y layouts (carpetas 02, 03)
 #   - Eventos y estado (carpeta 04)
-#   - POO con UserControl (carpeta 05)
+#   - POO con custom controls @ft.control (carpeta 05)
 #   - Navegación con NavigationBar (carpeta 06)
 #   - Formularios y listas CRUD (carpeta 07)
 #   - Temas (carpeta 08)
@@ -22,54 +24,56 @@ from modelos import Gasto, Categoria
 # ─────────────────────────────────────────────────────────────────
 
 
-class TarjetaGasto:
-    """Componente reutilizable para mostrar un gasto en la lista."""
+@ft.control
+class TarjetaGasto(ft.Container):
+    """Componente reutilizable para mostrar un gasto en la lista (ver carpeta 05)."""
 
-    def __init__(self, gasto: Gasto, al_eliminar):
-        self.gasto = gasto
-        self.al_eliminar = al_eliminar
+    gasto: Optional[Gasto] = None
+    al_eliminar: Optional[Callable] = None   # callback: la app decide qué hacer al eliminar
 
-    def build(self):
+    def init(self):
         color = self.gasto.categoria_color or "#607D8B"
-        return ft.Container(
-            content=ft.Row(
-                controls=[
-                    ft.Container(
-                        width=5,
-                        height=60,
-                        bgcolor=color,
-                        border_radius=ft.BorderRadius.only(top_left=5, bottom_left=5)
-                    ),
-                    ft.Column(
-                        controls=[
-                            ft.Text(self.gasto.descripcion, weight=ft.FontWeight.BOLD, size=15),
-                            ft.Text(
-                                f"{self.gasto.categoria_nombre or 'Sin categoria'} · {self.gasto.fecha_formateada}",
-                                size=12, color=ft.Colors.GREY
-                            )
-                        ],
-                        spacing=2,
-                        expand=True
-                    ),
-                    ft.Column(
-                        controls=[
-                            ft.Text(f"${self.gasto.monto:,.0f}", size=16,
-                                    weight=ft.FontWeight.BOLD, color=ft.Colors.RED_700),
-                            ft.IconButton(ft.Icons.DELETE_OUTLINE, icon_color=ft.Colors.GREY_400,
-                                          icon_size=20, on_click=lambda e: self.al_eliminar(self.gasto.id))
-                        ],
-                        horizontal_alignment=ft.CrossAxisAlignment.END,
-                        spacing=0
-                    )
-                ],
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=10
-            ),
-            bgcolor=ft.Colors.WHITE,
-            border_radius=10,
-            padding=ft.Padding.only(right=10, top=5, bottom=5),
-            shadow=ft.BoxShadow(blur_radius=3, color=ft.Colors.GREY_200)
+        self.content = ft.Row(
+            controls=[
+                ft.Container(
+                    width=5,
+                    height=60,
+                    bgcolor=color,
+                    border_radius=ft.BorderRadius.only(top_left=5, bottom_left=5)
+                ),
+                ft.Column(
+                    controls=[
+                        ft.Text(self.gasto.descripcion, weight=ft.FontWeight.BOLD, size=15),
+                        ft.Text(
+                            f"{self.gasto.categoria_nombre or 'Sin categoria'} · {self.gasto.fecha_formateada}",
+                            size=12, color=ft.Colors.GREY
+                        )
+                    ],
+                    spacing=2,
+                    expand=True
+                ),
+                ft.Column(
+                    controls=[
+                        ft.Text(f"${self.gasto.monto:,.0f}", size=16,
+                                weight=ft.FontWeight.BOLD, color=ft.Colors.RED_700),
+                        ft.IconButton(ft.Icons.DELETE_OUTLINE, icon_color=ft.Colors.GREY_400,
+                                      icon_size=20, on_click=self.eliminar)
+                    ],
+                    horizontal_alignment=ft.CrossAxisAlignment.END,
+                    spacing=0
+                )
+            ],
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=10
         )
+        self.bgcolor = ft.Colors.WHITE
+        self.border_radius = 10
+        self.padding = ft.Padding.only(right=10, top=5, bottom=5)
+        self.shadow = ft.BoxShadow(blur_radius=3, color=ft.Colors.GREY_200)
+
+    def eliminar(self, e):
+        if self.al_eliminar:
+            self.al_eliminar(self.gasto.id)
 
 
 def main(page: ft.Page):
@@ -116,7 +120,7 @@ def main(page: ft.Page):
                 )
 
         ultimos_gastos = [
-            TarjetaGasto(g, lambda id: None).build()
+            TarjetaGasto(gasto=g)   # sin al_eliminar: en el resumen no se borra
             for g in gastos_mes[:3]
         ]
 
@@ -128,11 +132,11 @@ def main(page: ft.Page):
                         controls=[
                             ft.Text(
                                 datetime.now().strftime("%B %Y").capitalize(),
-                                color=ft.Colors.WHITE70, size=14
+                                color=ft.Colors.WHITE_70, size=14
                             ),
                             ft.Text(f"${total:,.0f}", color=ft.Colors.WHITE,
                                     size=36, weight=ft.FontWeight.BOLD),
-                            ft.Text("Gasto total del mes", color=ft.Colors.WHITE70, size=12)
+                            ft.Text("Gasto total del mes", color=ft.Colors.WHITE_70, size=12)
                         ],
                         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                         spacing=4
@@ -187,7 +191,7 @@ def main(page: ft.Page):
         else:
             for gasto in gastos:
                 lista_gastos_col.controls.append(
-                    TarjetaGasto(gasto, eliminar_gasto).build()
+                    TarjetaGasto(gasto=gasto, al_eliminar=eliminar_gasto)
                 )
         page.update()
 
@@ -240,7 +244,7 @@ def main(page: ft.Page):
     campo_monto = ft.TextField(label="Monto ($)", keyboard_type=ft.KeyboardType.NUMBER, width=150)
     dropdown_cat = ft.Dropdown(
         label="Categoria",
-        options=[ft.dropdown.Option(key=str(c.id), text=c.nombre) for c in categorias],
+        options=[ft.DropdownOption(key=str(c.id), text=c.nombre) for c in categorias],
         value=str(categorias[0].id) if categorias else None,
         width=300
     )

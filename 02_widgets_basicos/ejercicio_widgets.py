@@ -22,7 +22,7 @@ def main(page: ft.Page):
     # Función que se activa cuando se hace clic en un botón
     def al_hacer_clic(e):
         # e.control es el botón que fue clickeado
-        print(f"Hiciste clic en: {e.control.text}")
+        print(f"Hiciste clic en: {e.control.content}")
 
     boton_elevado = ft.FilledButton("Botón Elevado", on_click=al_hacer_clic)
     boton_contorno = ft.OutlinedButton("Botón con Contorno", on_click=al_hacer_clic)

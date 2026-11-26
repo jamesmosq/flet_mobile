@@ -1,12 +1,17 @@
 import flet as ft
 import json
 import threading
+import os
 from pathlib import Path
 
 # EJERCICIO: Guardar y cargar configuración en JSON
 # JSON es ideal para configuraciones, preferencias del usuario, datos simples
 
-ARCHIVO_CONFIG = Path(__file__).parent / "config.json"
+# Carpeta de datos: en el APK la carpeta del código es de solo lectura.
+# Flet expone una carpeta escribible en FLET_APP_STORAGE_DATA; si no existe
+# (por ejemplo, al ejecutar con `python archivo.py`), se usa la carpeta del script.
+CARPETA_DATOS = Path(os.getenv("FLET_APP_STORAGE_DATA", Path(__file__).parent))
+ARCHIVO_CONFIG = CARPETA_DATOS / "config.json"
 
 def cargar_config() -> dict:
     """Lee el archivo JSON. Si no existe, retorna la configuración por defecto."""

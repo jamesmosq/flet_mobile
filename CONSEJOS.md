@@ -16,7 +16,7 @@ El problema número uno del curso **no es de código**: es tener **varios Python
 python -m venv venv
 venv\Scripts\activate          # Windows
 source venv/bin/activate       # Mac / Linux
-pip install flet httpx
+pip install "flet[all]" httpx
 ```
 
 Y en **PyCharm**: *Settings → Project → Python Interpreter* → elige el `venv` de tu proyecto.
@@ -31,17 +31,24 @@ python -c "import sys, flet; print(sys.executable); print(flet.__version__)"
 
 ---
 
-## 2. Flet 0.85: cuidado con los tutoriales viejos
+## 2. Flet 1.1: cuidado con los tutoriales viejos
 
-Flet cambió mucho entre versiones. Lo que ves en YouTube, en foros o lo que te sugiere una IA **puede ser de una versión vieja**. Este curso usa **Flet 0.85**:
+Flet cambió mucho entre versiones. Lo que ves en YouTube, en foros o lo que te sugiere una IA **puede ser de una versión vieja**. Este curso usa **Flet 1.1**:
 
-| Tutoriales viejos | Flet 0.85 (este curso) |
+| Tutoriales viejos | Flet 1.1 (este curso) |
 |---|---|
-| `ft.app(target=main)` (todavía funciona, pero es obsoleto) | `ft.run(main)` |
+| `ft.app(target=main)` (eliminado en 1.0) | `ft.run(main)` |
+| `page.go("/ruta")` (eliminado en 1.0) | `await page.push_route("/ruta")` |
+| `ft.ElevatedButton(...)` (eliminado en 1.0) | `ft.Button(...)` |
+| `page.dialog = dlg` y `dlg.open = True` | `page.show_dialog(dlg)` |
 | `page.open(dialogo)` / `page.close(dialogo)` | `page.show_dialog(dialogo)` / `page.pop_dialog()` |
 | `campo.error_text = "..."` | `campo.error = "..."` |
 | `page.snack_bar = ft.SnackBar(...)` | `page.show_dialog(ft.SnackBar(...))` |
 | `ft.colors.RED`, `ft.icons.ADD` | `ft.Colors.RED`, `ft.Icons.ADD` (con mayúscula) |
+| `ft.Colors.BLACK87`, `ft.Colors.WHITE70` (eliminados en 1.0) | `ft.Colors.BLACK_87`, `ft.Colors.WHITE_70` |
+| `ft.dropdown.Option(...)` | `ft.DropdownOption(...)` |
+| `TextField(border_radius=10, border_color=...)` (se elimina en 1.3) | `TextField(border=ft.OutlineInputBorder(border_radius=10))` |
+| `page.shared_preferences`, `page.clipboard` (eliminados en 1.0) | `ft.SharedPreferences()`, `ft.Clipboard()` |
 
 > **El más traicionero:** `campo.error_text = "Obligatorio"` **no da ningún error**. Python lo acepta, pero el mensaje nunca aparece. Si algo "no hace nada", sospecha de un nombre de propiedad viejo.
 
@@ -58,12 +65,27 @@ print([p for p in dir(ft.TextField()) if "error" in p])
 ## 3. Errores comunes en Flet
 
 ### "Cambié el valor pero la pantalla no cambia"
-Te faltó `page.update()`. Flet no redibuja solo: cambias las propiedades y luego **avisas** que hay cambios.
+En Flet 1.x, cuando termina un evento (un `on_click`, un `on_change`...) la pantalla se actualiza **sola**. Si un cambio no aparece, casi siempre es uno de estos dos casos, y ahí sí hace falta `page.update()`:
+
+- **El cambio debe verse a mitad del evento**, antes de un `await` (por ejemplo, mostrar la barra de carga mientras responde la API):
 
 ```python
-contador.value = str(numero)
-page.update()   # ← sin esto, no se ve el cambio
+async def cargar(e):
+    cargando.visible = True
+    page.update()                 # ← se ve YA, antes de esperar
+    datos = await repo.obtener_todos()
 ```
+
+- **El cambio ocurre fuera de un evento**, por ejemplo en un hilo o en una tarea en segundo plano.
+
+### "La app se congela mientras consulta la API"
+Hiciste la petición de forma síncrona (`httpx.get(...)`) dentro de un evento. Mientras espera, Flet no puede atender la pantalla. Usa la versión asíncrona: la función es `async def` y la petición lleva `await` (ver módulo 12).
+
+### "RuntimeWarning: coroutine ... was never awaited" y no pasa nada
+Llamaste a una función `async` sin `await`. Pasa con los métodos de la API (`repo.obtener_todos()`) y con métodos de Flet que en 1.x son asíncronos, como `campo.focus()` o `page.push_route(...)`. Agrega `await` y convierte la función que lo contiene en `async def`.
+
+### "Un atributo de mi componente no hace nada"
+En los custom controls con `@ft.control` (módulo 05), cada atributo debe llevar **tipo**: `nombre: str = ""`. Sin el tipo (`nombre = ""`) no se convierte en parámetro y el valor que pasas al crear el objeto se pierde.
 
 ### "Control must be added to the page first"
 Llamaste a `control.update()` antes de agregar el control con `page.add(...)`. Primero se agrega y después se actualiza. Por eso en los ejercicios verás `construir_lista()` **después** de `page.add(lista)`.
@@ -85,7 +107,7 @@ for p in productos:
 `expand=True` significa "ocupa todo el espacio disponible" **en la dirección del contenedor**. En una `Row` se estira a lo ancho (normalmente es lo que quieres). En una `Column` se estira **a lo alto**.
 
 ### "El diálogo no se cierra"
-En Flet 0.85 se cierra con `page.pop_dialog()`. Revisa que el botón "Cancelar" tenga `on_click`.
+En Flet 1.1 se cierra con `page.pop_dialog()`. Revisa que el botón "Cancelar" tenga `on_click`.
 
 ---
 
@@ -131,7 +153,8 @@ ValueError: could not convert string to float: 'abc'   ← QUÉ pasó
 2. **`localhost` en el celular es el celular, no tu PC.** Usa `10.0.2.2` en el emulador y la IP de tu PC en un celular real. Arranca Laravel con `php artisan serve --host=0.0.0.0`.
 3. **Envía siempre el header `Accept: application/json`.** Sin él, una ruta protegida sin token responde `500 Route [login] not defined` en vez de `401` (y en versiones viejas de Laravel, los errores llegaban como HTML).
 4. **Mira el código de estado antes que nada.** 2xx = bien, 404 = no existe, 422 = datos inválidos (lee `errors`), 500 = error en tu PHP (revisa `storage/logs/laravel.log`).
-5. **Usa el Monitor de API** de `02_crud_productos.py` para ver qué envía tu app. Más detalle en [`12_consumo_api/GUIA_PRUEBAS.md`](12_consumo_api/GUIA_PRUEBAS.md).
+5. **Las peticiones van con `await`.** Los métodos de `ApiProductos` y `ApiCliente` son `async`: se llaman con `await repo.metodo(...)` dentro de una función `async def`. Así la app no se congela mientras el servidor responde.
+6. **Usa el Monitor de API** de `02_crud_productos.py` para ver qué envía tu app. Más detalle en [`12_consumo_api/GUIA_PRUEBAS.md`](12_consumo_api/GUIA_PRUEBAS.md).
 
 ---
 
@@ -164,7 +187,7 @@ git push                         # subir a GitHub
 
 La IA es una excelente ayuda **si la usas para aprender**, no para copiar.
 
-- **Dile la versión:** "Estoy usando **Flet 0.85** y Python 3.12". Si no, te dará código viejo (sección 2).
+- **Dile la versión:** "Estoy usando **Flet 1.1** y Python 3.12". Si no, te dará código viejo (sección 2).
 - **Pídele que te explique**, no solo que te lo resuelva: "¿Por qué este código no muestra el error debajo del campo?".
 - **Verifica lo que te da.** Si usa `page.open`, `error_text` o `ft.app`, está desactualizado.
 - **Si no entiendes una línea, no la entregues.** En la sustentación te van a preguntar por ella.

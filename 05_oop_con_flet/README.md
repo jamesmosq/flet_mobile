@@ -14,71 +14,116 @@ class Persona:
         return f"Hola, soy {self.nombre}"
 ```
 
-En Flet, puedes aplicar exactamente lo mismo para crear **componentes de UI reutilizables**. En lugar de repetir el mismo bloque de código para cada tarjeta o botón, creas una clase y la reutilizas cuantas veces quieras.
+En Flet aplicas exactamente lo mismo para crear **componentes de UI reutilizables** (en Flet se llaman *custom controls*). En lugar de repetir el mismo bloque de código para cada tarjeta, creas una clase y la instancias cuantas veces quieras.
 
 ---
 
-## El nuevo patrón de componentes en Flet 0.80+
+## Custom controls en Flet 1.x: `@ft.control`
 
-`ft.UserControl` fue **eliminado** en Flet 0.80. Ahora los componentes son **clases Python normales** — sin herencia especial de Flet.
-
-> **La idea de POO es la misma:** atributos, métodos, encapsulación. Solo cambia que ya no heredas de Flet sino que guardas una referencia al widget construido.
+Todos los controles de Flet (`ft.Text`, `ft.Container`, `ft.Row`...) son **clases**. Un custom control es una clase tuya que **hereda** de uno de ellos y se marca con el decorador `@ft.control`:
 
 ```python
-class TarjetaProducto:
-    def __init__(self, nombre, precio):
-        self.nombre = nombre
-        self.precio = precio
-        self._contenedor = None   # referencia al widget construido
+import flet as ft
 
-    def _crear_contenido(self):
-        return ft.Column([
+
+@ft.control
+class TarjetaProducto(ft.Container):
+    # 1. Atributos que se reciben al crear el objeto: CON tipo y valor por defecto
+    nombre: str = ""
+    precio: float = 0
+
+    # 2. init() es el "constructor": aquí se arma el componente
+    def init(self):
+        self.padding = 15
+        self.border_radius = 10
+        self.border = ft.Border.all(1, ft.Colors.GREY)
+        self.content = ft.Column([
             ft.Text(self.nombre, size=18, weight=ft.FontWeight.BOLD),
-            ft.Text(f"${self.precio}", color=ft.Colors.GREEN)
+            ft.Text(f"${self.precio:,.0f}", color=ft.Colors.GREEN),
         ])
 
-    def build(self):
-        # build() construye y retorna el widget
-        self._contenedor = ft.Container(
-            content=self._crear_contenido(),
-            border=ft.Border.all(1, ft.Colors.GREY),
-            padding=15,
-            border_radius=10
-        )
-        return self._contenedor
-```
 
-Para usarlo se llama a `.build()`:
-
-```python
 def main(page: ft.Page):
-    tarjeta1 = TarjetaProducto("Laptop", 2500000)
-    tarjeta2 = TarjetaProducto("Mouse", 80000)
-    page.add(tarjeta1.build(), tarjeta2.build())
+    # 3. Se crea como cualquier objeto y se agrega directo a la página
+    page.add(
+        TarjetaProducto(nombre="Laptop", precio=2500000),
+        TarjetaProducto(nombre="Mouse", precio=80000),
+    )
+
+
+ft.run(main)
 ```
 
+`@ft.control` funciona como `@dataclass`: con los atributos declarados con tipo, Python crea el `__init__` por ti. Por eso se puede escribir `TarjetaProducto(nombre="Laptop", precio=2500000)` sin haber escrito un `__init__`.
+
+### Las tres reglas
+
+| Regla | Bien | Mal |
+|---|---|---|
+| Los atributos llevan **tipo** | `nombre: str = ""` | `nombre = ""` (no se convierte en parámetro) |
+| Las listas y objetos por defecto usan `field(default_factory=...)` | `items: list = field(default_factory=list)` | `items: list = []` |
+| La configuración inicial va en `init()` | `def init(self):` | `def __init__(self):` |
+
+> Si un atributo de tu componente "no hace nada", revisa primero si le falta el tipo.
+
 ---
 
-## ¿Por qué usar clases para UI?
+## Herencia y composición en un mismo componente
 
-| Sin clases | Con clases |
-|---|---|
-| Copias y pegas el mismo código para cada tarjeta | Creas una clase una vez y la instancias N veces |
-| Si cambias el diseño, debes cambiarlo en 10 lugares | Si cambias la clase, se actualiza en todos lados |
-| Difícil de leer y mantener | Código limpio y organizado |
+| Concepto de POO | En el componente | Ejemplo |
+|---|---|---|
+| **Herencia** ("es un") | La clase hereda de un control de Flet | `TarjetaProducto` **es un** `Container`: tiene `padding`, `bgcolor`, `border`... |
+| **Composición** ("tiene un") | El componente contiene otros controles | `TarjetaProducto` **tiene** textos, un ícono y un botón |
+| **Estado** | Atributos que cambian con el uso | `self.en_carrito`, `self.completada`, `self.valor` |
+| **Métodos** | Manejadores de eventos del componente | `on_click=self.agregar_al_carrito` |
+
+Un componente puede usar otros componentes: en `tarjeta_producto.py`, la `TarjetaProducto` tiene adentro una `EtiquetaCategoria`, que también es un custom control.
 
 ---
 
-## Actualizarse a uno mismo: `self.update()`
+## ¿Y el `update()`?
 
-Cuando un componente necesita actualizarse a sí mismo (por ejemplo, al hacer clic en un botón dentro del componente), usa `self.update()` en lugar de `page.update()`.
+En Flet 1.x **no hace falta llamarlo** en los eventos: cuando termina un método como `agregar_al_carrito`, Flet actualiza la pantalla solo.
 
 ```python
-def al_hacer_clic(self, e):
-    self.contador += 1
-    self.texto.value = str(self.contador)
-    self.update()  # Solo actualiza este componente, no toda la página
+def agregar_al_carrito(self, e):
+    self.en_carrito = not self.en_carrito
+    self.boton.content = "En el carrito" if self.en_carrito else "Agregar"
+    # no hace falta self.update(): Flet actualiza al terminar el evento
 ```
+
+Solo se llama a mano cuando quieres mostrar un cambio **en la mitad** de un proceso (por ejemplo, un "Cargando..." antes de esperar la respuesta de una API, módulo 12) o cuando el cambio ocurre fuera de un evento.
+
+---
+
+## Comunicar el componente con la app: callbacks
+
+Un componente no debería conocer el resto de la app. Si necesita avisar algo, la app le pasa una **función** al crearlo y el componente la llama:
+
+```python
+@ft.control
+class ItemTarea(ft.Container):
+    texto: str = ""
+    al_eliminar: Optional[Callable] = None   # la app pone aquí una función
+
+    def eliminar(self, e):
+        if self.al_eliminar:
+            self.al_eliminar(self)            # "app, me eliminaron"
+
+# En la app:
+ItemTarea(texto="Estudiar", al_eliminar=eliminar_tarea)
+```
+
+---
+
+## Métodos del ciclo de vida
+
+| Método | Cuándo se ejecuta | Para qué sirve |
+|---|---|---|
+| `init()` | Al crear el objeto | Armar los controles hijos |
+| `build()` | Cuando el control ya tiene `self.page` | Decidir algo según la plataforma |
+| `did_mount()` | Después de aparecer en pantalla | Cargar datos de una API |
+| `will_unmount()` | Antes de salir de la pantalla | Detener tareas, limpiar |
 
 ---
 
@@ -86,12 +131,14 @@ def al_hacer_clic(self, e):
 
 | Archivo | Descripción |
 |---|---|
-| `tarjeta_producto.py` | Componente TarjetaProducto reutilizable |
-| `lista_tareas.py` | App de tareas usando clases para cada ítem |
-| `componente_calificacion.py` | Widget de estrellas de calificación |
+| `tarjeta_producto.py` | Componentes `TarjetaProducto` y `EtiquetaCategoria`: herencia, composición y estado (carrito) |
+| `lista_tareas.py` | App de tareas: cada tarea es un objeto `ItemTarea` que avisa a la app con callbacks |
+| `componente_calificacion.py` | Widget de estrellas `Calificacion`: cada objeto guarda su calificación y la app calcula el promedio |
 
 ---
 
-## Reto
+## Retos
 
-En `tarjeta_producto.py`, agrega un botón "Agregar al carrito" dentro del componente. Al hacer clic, el botón debe cambiar a "En el carrito" y cambiar de color.
+1. **Favorito:** en `tarjeta_producto.py`, agrega un `IconButton` con un corazón que cambie entre `ft.Icons.FAVORITE_BORDER` y `ft.Icons.FAVORITE` al tocarlo. El estado debe vivir en el objeto (`self.favorito`).
+2. **Carrito con total:** agrega a `TarjetaProducto` un callback `al_cambiar_carrito` y muestra arriba de la tienda cuántos productos hay en el carrito y el valor total.
+3. **Calificación de solo lectura:** agrega a `Calificacion` un atributo `solo_lectura: bool = False`. Cuando sea `True`, las estrellas no deben responder al toque.

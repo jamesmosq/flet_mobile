@@ -18,7 +18,7 @@ En Flet, los eventos se manejan con funciones. Cuando ocurre un evento, Flet lla
 def cuando_hacen_clic(e):
     print("¡Me hicieron clic!")
 
-ft.ElevatedButton(text="Haz clic", on_click=cuando_hacen_clic)
+ft.Button("Haz clic", on_click=cuando_hacen_clic)
 ```
 
 > **Recuerda de Python:** esto es exactamente lo mismo que pasarle una función como argumento a otra función (los callbacks que ya viste). `on_click=cuando_hacen_clic` no llama a la función — solo le dice a Flet "cuando pase el clic, llama a esta función".
@@ -43,21 +43,29 @@ def incrementar(e):
     global contador   # Recuerda: global para modificar variables fuera de la función
     contador += 1
     texto.value = str(contador)
-    page.update()     # Le dices a Flet: "actualiza la pantalla con los nuevos valores"
+    # Al terminar el evento, Flet actualiza la pantalla con los nuevos valores
 ```
 
 ---
 
-## El truco más importante: `page.update()`
+## ¿Cuándo se actualiza la pantalla? `page.update()`
 
-**Siempre que cambies el valor de un widget después de que la app ya cargó, debes llamar `page.update()`.**
+Cuando cambias una propiedad (`texto.value = "Nuevo texto"`), el cambio ocurre primero en memoria. Para que se vea, Flet envía los cambios a la pantalla con `page.update()`.
 
-Sin `page.update()`, el cambio ocurre en memoria pero **no se ve en pantalla**.
+**En Flet 1.x esto es automático al terminar cada evento**: cuando termina tu función `on_click`, `on_change`, etc., Flet llama a `page.update()` por ti.
 
 ```python
-texto.value = "Nuevo texto"   # Cambié el valor en memoria
-page.update()                 # Ahora SÍ aparece en pantalla
+def al_hacer_clic(e):
+    texto.value = "Nuevo texto"   # cambió en memoria...
+    # ...y al terminar la función, Flet lo muestra en pantalla
 ```
+
+Todavía se llama a mano en dos casos:
+
+- **Para mostrar un cambio a mitad del evento**, por ejemplo un "Cargando..." antes de esperar algo lento (lo verás en el módulo 12).
+- **Cuando el cambio ocurre fuera de un evento**, por ejemplo desde un hilo o un temporizador.
+
+> En muchos ejercicios y tutoriales verás `page.update()` al final de cada evento: no hace daño. Si el evento ya lo llamó, Flet no repite la actualización.
 
 ---
 

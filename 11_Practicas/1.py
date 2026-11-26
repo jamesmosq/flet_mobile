@@ -48,11 +48,10 @@ class ProductApp:
 
     def show_snackbar(self, message, color="green"):
         """Mostrar mensaje emergente"""
-        self.page.snack_bar = ft.SnackBar(
+        self.page.show_dialog(ft.SnackBar(
             content=ft.Text(message),
             bgcolor=color
-        )
-        self.page.snack_bar.open = True
+        ))
         self.page.update()
 
     def show_dialog(self, title, content):
@@ -64,14 +63,12 @@ class ProductApp:
                 ft.TextButton("Cerrar", on_click=lambda _: self.close_dialog(dialog))
             ]
         )
-        self.page.dialog = dialog
-        dialog.open = True
+        self.page.show_dialog(dialog)
         self.page.update()
 
     def close_dialog(self, dialog):
         """Cerrar diálogo"""
-        dialog.open = False
-        self.page.update()
+        self.page.pop_dialog()
 
     def save_product(self, e):
         """Guardar nuevo producto"""
@@ -189,8 +186,7 @@ class ProductApp:
         self.ubicacion_field.value = product.get('ubicacion', '')
 
         # Cerrar diálogo y actualizar página
-        if self.page.dialog:
-            self.page.dialog.open = False
+        self.page.pop_dialog()
         self.page.update()
 
         self.show_snackbar("Producto cargado para edición. Recuerda guardarlo.")
@@ -204,15 +200,13 @@ class ProductApp:
             if self.save_products():
                 self.show_snackbar("Producto eliminado correctamente")
                 # Cerrar diálogos
-                if self.page.dialog:
-                    self.page.dialog.open = False
+                self.page.pop_dialog()
                 self.page.update()
             else:
                 self.show_snackbar("Error al eliminar producto", ft.Colors.RED)
 
         def cancel_delete(e):
-            if self.page.dialog:
-                self.page.dialog.open = False
+            self.page.pop_dialog()
             self.page.update()
 
         confirm_dialog = ft.AlertDialog(
@@ -225,8 +219,7 @@ class ProductApp:
             ]
         )
 
-        self.page.dialog = confirm_dialog
-        confirm_dialog.open = True
+        self.page.show_dialog(confirm_dialog)
         self.page.update()
 
     def export_products(self, e):
@@ -252,7 +245,7 @@ class ProductApp:
             max_lines=3 if multiline else 1,
             keyboard_type=keyboard_type,
             filled=True,
-            border_radius=10
+            border=ft.OutlineInputBorder(border_radius=10)
         )
 
     def build_app(self, page: ft.Page):

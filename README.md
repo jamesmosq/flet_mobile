@@ -68,16 +68,25 @@ Sigue las carpetas en orden. Cada una tiene su propio README con explicaciones y
 
 ## Antes de empezar: Instala Flet
 
-Abre tu terminal y ejecuta:
+Este curso usa **Flet 1.1** (requiere Python 3.10 o superior). Abre tu terminal y ejecuta:
 
 ```bash
-pip install flet
+pip install "flet[all]"
 ```
+
+`flet[all]` instala la librería y también el comando `flet` (necesario para `flet run`, `flet create` y `flet build`). Con `pip install flet` solo queda la librería.
 
 Para verificar que quedó bien instalado:
 
 ```bash
-python -m flet --version
+flet --version
+flet doctor
+```
+
+O, desde la carpeta del repositorio, instala exactamente las versiones del curso:
+
+```bash
+pip install -r requirements.txt
 ```
 
 ---

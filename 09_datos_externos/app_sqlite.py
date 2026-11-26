@@ -1,5 +1,6 @@
 import flet as ft
 import sqlite3
+import os
 from pathlib import Path
 
 # EJERCICIO: App con SQLite — los datos se guardan aunque cierres la app
@@ -17,7 +18,11 @@ class RepositorioProductos:
 
     def __init__(self):
         # El archivo .db se crea en la misma carpeta que este script
-        ruta_db = Path(__file__).parent / "productos.db"
+        # En el APK la carpeta del código es de solo lectura: Flet expone una carpeta
+        # escribible en FLET_APP_STORAGE_DATA. Si no existe (al ejecutar con
+        # `python app_sqlite.py`), se usa la carpeta del script.
+        carpeta = Path(os.getenv("FLET_APP_STORAGE_DATA", Path(__file__).parent))
+        ruta_db = carpeta / "productos.db"
         self.conexion = sqlite3.connect(str(ruta_db), check_same_thread=False)
         self.conexion.row_factory = sqlite3.Row  # Devuelve filas como diccionarios
         self._crear_tablas()
@@ -116,7 +121,7 @@ def main(page: ft.Page):
                 )
         page.update()
 
-    # ─── Formulario (page.open / page.close — Flet 0.85) ─────────
+    # ─── Formulario (page.show_dialog / page.pop_dialog — Flet 1.1) ─
     def abrir_formulario(producto=None):
         campo_nombre = ft.TextField(
             label="Nombre del producto",

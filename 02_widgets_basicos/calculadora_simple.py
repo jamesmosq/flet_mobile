@@ -2,7 +2,7 @@ import flet as ft
 
 # Calculadora con las 4 operaciones básicas
 # Conceptos que practicas aquí:
-#   - Widgets: TextField, ElevatedButton, Text
+#   - Widgets: TextField, Button, Text
 #   - Eventos: on_click (una función diferente por operación)
 #   - Estado: texto_resultado cambia según lo que se calcule
 #   - page.update() para refrescar la pantalla
@@ -78,14 +78,16 @@ def main(page: ft.Page):
 
         page.update()
 
-    def limpiar(e):
+    async def limpiar(e):
         campo_num1.value = ""
         campo_num2.value = ""
         pantalla.content.value = "0"
         pantalla.content.color = ft.Colors.WHITE
         etiqueta_operacion.value = ""
-        campo_num1.focus()
         page.update()
+        # focus() pone el cursor en el campo. En Flet 1.x es asíncrono: lleva `await`
+        # y por eso esta función es `async def`.
+        await campo_num1.focus()
 
     # ─── Botones de operaciones ───────────────────────────────────
     def boton_op(simbolo, color, icono):

@@ -45,10 +45,14 @@ def a_texto_json(datos) -> str:
     return "\n".join(lineas)
 
 
+@ft.control
 class MonitorApi(ft.Container):
+    """Custom control: ES un Container (herencia) que TIENE una lista de tarjetas (composición)."""
 
-    def __init__(self, alto: int = 280):
-        super().__init__()
+    alto: int = 280   # se puede cambiar al crearlo: MonitorApi(alto=200)
+
+    def init(self):
+        # init() es el "constructor" de los custom controls con @ft.control
         self.lista = ft.ListView(spacing=6, expand=True)
 
         self.content = ft.Column(
@@ -69,7 +73,7 @@ class MonitorApi(ft.Container):
         )
         self.bgcolor = ft.Colors.GREY_900
         self.padding = 10
-        self.height = alto
+        self.height = self.alto
 
     def agregar(self, r: Registro):
         """Se llama automáticamente con cada petición que hace ApiCliente."""

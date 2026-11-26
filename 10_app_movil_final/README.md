@@ -33,8 +33,8 @@ En esta carpeta construirás una app completa que combina todo lo que aprendiste
 ## Paso 1: Verificar que Flet está instalado
 
 ```bash
-pip install flet
-python -m flet --version
+pip install "flet[all]"
+flet --version
 ```
 
 ---

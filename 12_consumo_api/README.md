@@ -84,6 +84,20 @@ r = httpx.post("http://127.0.0.1:8000/api/productos",
 print(r.status_code)   # 201
 ```
 
+Así se prueba `httpx` en la consola de Python. **Dentro de una app Flet se usa la versión asíncrona**, `httpx.AsyncClient`, con `await`:
+
+```python
+async def cargar(e):
+    async with httpx.AsyncClient(timeout=10) as cliente:
+        r = await cliente.get("http://127.0.0.1:8000/api/productos")
+```
+
+¿Por qué? Flet atiende toda la pantalla en un solo hilo. Si una petición tarda 3 segundos y la haces con `httpx.get(...)`, **la app se congela** esos 3 segundos: no se mueve la barra de carga ni responden los botones. Con `await`, mientras llega la respuesta Flet sigue atendiendo la pantalla. La regla es sencilla:
+
+- La función que hace la petición es `async def`.
+- La petición se llama con `await`.
+- Quien llame a esa función también usa `await` (o la pone en un `on_click`: Flet la espera solo).
+
 > **Importante:** siempre envía el header `Accept: application/json`, que significa "quiero la respuesta en JSON". En Laravel 13 las rutas `api/*` ya responden los errores de validación en JSON aunque falte el header, pero **en las rutas protegidas con login** (módulo 13) no es así: sin él, Laravel intenta redirigir a una pantalla de login que no existe y responde un **error 500** en vez de un `401`. Además, en versiones anteriores de Laravel, sin el header un error de validación devolvía una redirección HTML.
 
 ---
@@ -120,10 +134,10 @@ def insertar(self, nombre, precio, stock):
     self.conexion.execute("INSERT INTO productos (nombre, precio, stock) VALUES (?, ?, ?)",
                           (nombre, precio, stock))
 
-# Módulo 12 — ApiProductos (API)
-def insertar(self, nombre, precio, stock):
+# Módulo 12 — ApiProductos (API): igual, pero async porque espera al servidor
+async def insertar(self, nombre, precio, stock):
     datos = {"nombre": nombre, "precio": precio, "stock": stock}
-    return self._peticion("POST", "/productos", datos)
+    return await self._peticion("POST", "/productos", datos)
 ```
 
 Por eso `02_crud_productos.py` se parece **muchísimo** a `app_sqlite.py`. La UI no sabe ni le importa de dónde vienen los datos.
@@ -134,7 +148,7 @@ Con SQLite el archivo siempre está ahí. Con una API pueden pasar muchas cosas:
 
 ```python
 try:
-    repo.insertar(nombre, precio, stock)
+    await repo.insertar(nombre, precio, stock)
 except ErrorApi as ex:
     mostrar_mensaje(ex.mensaje, error=True)   # "No se pudo conectar con el servidor..."
 ```
@@ -188,6 +202,6 @@ python 02_crud_productos.py       # terminal 2
 ## Retos
 
 1. **Buscar:** agrega un `TextField` de búsqueda que llame a `GET /api/productos?buscar=lap`. En Laravel, filtra con `where('nombre', 'like', "%$buscar%")`.
-2. **Detalle:** al tocar un producto, abre una pantalla nueva que use `repo.obtener(id)` (`GET /api/productos/{id}`).
+2. **Detalle:** al tocar un producto, abre una pantalla nueva que use `await repo.obtener(id)` (`GET /api/productos/{id}`).
 3. **Nuevo campo:** agrega `categoria` a la migración, al modelo (`#[Fillable]`), a las reglas de validación y al formulario de Flet. Así practicas el recorrido completo: **BD → API → App**.
 4. **Avanzado:** protege la API con **Laravel Sanctum**. Haz una pantalla de login que guarde el token y envíalo en cada petición con el header `Authorization: Bearer <token>`.
